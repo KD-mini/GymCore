@@ -2,14 +2,41 @@
 
 import { cn } from '@/lib/utils';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LucideIcon } from 'lucide-react';
+import {
+  Users,
+  UserCheck,
+  Activity,
+  DollarSign,
+  TrendingUp,
+  AlertTriangle,
+  Calendar,
+  CreditCard,
+  Clock,
+  Bell,
+} from 'lucide-react';
+
+// Map of icon names to icon components
+const iconMap = {
+  users: Users,
+  userCheck: UserCheck,
+  activity: Activity,
+  dollarSign: DollarSign,
+  trendingUp: TrendingUp,
+  alertTriangle: AlertTriangle,
+  calendar: Calendar,
+  creditCard: CreditCard,
+  clock: Clock,
+  bell: Bell,
+} as const;
+
+type IconName = keyof typeof iconMap;
 
 interface DashboardCardProps {
   title: string;
   description?: string;
   value: string | number;
   subtitle?: string;
-  icon?: LucideIcon;
+  iconName?: IconName;
   trend?: {
     value: number;
     isPositive: boolean;
@@ -21,7 +48,7 @@ interface DashboardCardProps {
 
 const variantStyles = {
   default: {
-    icon: 'bg-primary/10 text-primary',
+    icon: 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400',
     trend: 'text-muted-foreground',
   },
   success: {
@@ -37,8 +64,8 @@ const variantStyles = {
     trend: 'text-red-600',
   },
   info: {
-    icon: 'bg-blue-100 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
-    trend: 'text-blue-600',
+    icon: 'bg-red-50 text-red-500 dark:bg-red-900/30 dark:text-red-400',
+    trend: 'text-red-500',
   },
 };
 
@@ -47,13 +74,14 @@ export function DashboardCard({
   description,
   value,
   subtitle,
-  icon: Icon,
+  iconName,
   trend,
   variant = 'default',
   className,
   loading = false,
 }: DashboardCardProps) {
   const styles = variantStyles[variant];
+  const Icon = iconName ? iconMap[iconName] : null;
 
   return (
     <Card className={cn('relative overflow-hidden', className)}>
@@ -106,9 +134,9 @@ export function DashboardCard({
           'absolute bottom-0 left-0 right-0 h-1',
           variant === 'success' && 'bg-gradient-to-r from-emerald-500 to-green-600',
           variant === 'warning' && 'bg-gradient-to-r from-amber-500 to-orange-500',
-          variant === 'danger' && 'bg-gradient-to-r from-red-500 to-rose-600',
-          variant === 'info' && 'bg-gradient-to-r from-blue-500 to-indigo-600',
-          variant === 'default' && 'bg-gradient-to-r from-purple-600 to-indigo-600'
+          variant === 'danger' && 'bg-gradient-to-r from-red-600 to-rose-700',
+          variant === 'info' && 'bg-gradient-to-r from-red-400 to-red-500',
+          variant === 'default' && 'bg-gradient-to-r from-red-500 to-red-600'
         )}
       />
     </Card>

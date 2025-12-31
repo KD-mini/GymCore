@@ -10,6 +10,7 @@ import {
   Dumbbell,
   BarChart3,
 } from 'lucide-react';
+import { GYM_CONFIG } from '@/lib/config';
 
 const navItems = [
   { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -27,14 +28,16 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gray-50 dark:bg-background">
       {/* Sidebar */}
-      <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r bg-card">
+      <aside className="fixed left-0 top-0 z-40 h-screen w-64 border-r bg-white dark:bg-card shadow-sm">
         <div className="flex h-full flex-col">
           {/* Logo */}
           <div className="flex h-16 items-center gap-2 border-b px-6">
-            <Dumbbell className="h-8 w-8 text-primary" />
-            <span className="text-xl font-bold">GymCore</span>
+            <div className="flex items-center justify-center w-10 h-10 rounded-lg bg-red-500">
+              <Dumbbell className="h-6 w-6 text-white" />
+            </div>
+            <span className="text-xl font-bold text-gray-900 dark:text-white">{GYM_CONFIG.name.split(' ')[0]}</span>
           </div>
 
           {/* Navigation */}
@@ -43,21 +46,21 @@ export default function AdminLayout({
               <Link
                 key={item.href}
                 href={item.href}
-                className="flex items-center gap-3 rounded-lg px-3 py-2 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-gray-600 dark:text-gray-300 transition-colors hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
                 <item.icon className="h-5 w-5" />
-                {item.label}
+                <span className="font-medium">{item.label}</span>
               </Link>
             ))}
           </nav>
 
           {/* User section */}
-          <div className="border-t p-4">
+          <div className="border-t p-4 bg-gray-50 dark:bg-gray-900/50">
             <div className="flex items-center gap-3">
               <UserButton afterSignOutUrl="/" />
               <div className="flex-1 truncate">
-                <p className="text-sm font-medium">Gym Admin</p>
-                <p className="text-xs text-muted-foreground">Manage your gym</p>
+                <p className="text-sm font-semibold text-gray-900 dark:text-white">Admin</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">{GYM_CONFIG.name}</p>
               </div>
             </div>
           </div>

@@ -8,6 +8,9 @@ const isProtectedRoute = createRouteMatcher([
   '/dashboard(.*)',
 ]);
 
+// Allow setup page without gym requirement
+const isSetupPage = createRouteMatcher(['/admin/setup']);
+
 export default clerkMiddleware(async (auth, req) => {
   // Protect specific routes - require authentication
   if (isProtectedRoute(req)) {

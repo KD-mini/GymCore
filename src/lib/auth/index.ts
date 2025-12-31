@@ -92,26 +92,28 @@ export async function requireMember() {
   return user;
 }
 
-// Get gym ID for the current admin
+// Get gym ID - simplified for single gym setup
+// Returns the first (and only) gym in the database
 export async function getAdminGymId(): Promise<string> {
-  const user = await requireAdmin();
+  await requireAdmin();
 
-  if (!user.gymId) {
-    const supabase = await getSupabaseClient();
-    const { data: gym } = await supabase
-      .from('gyms')
-      .select('id')
-      .eq('owner_clerk_id', user.clerkId)
-      .single();
+  // Use service role client to bypass RLS
+  const supabase = createServerSupabaseClient();
+  
+  // Get the gym (there should only be one for single-gym setup)
+  const { data: gym, error } = await (supabase
+    .from('gyms') as any)
+    .select('id')
+    .limit(1)
+    .single();
 
-    if (!gym) {
-      throw new Error('No gym found for this admin');
-    }
-
-    return gym.id;
+  if (!gym) {
+    // Redirect to setup page instead of throwing error
+    const { redirect } = await import('next/navigation');
+    return redirect('/admin/setup');
   }
 
-  return user.gymId;
+  return (gym as any).id;
 }
 
 // Get member info for the current user

@@ -2,96 +2,28 @@
 
 import { revalidatePath } from 'next/cache';
 import { getSupabaseClient, getAdminSupabaseClient, requireMember, requireAdmin, getAdminGymId } from '@/lib/auth';
-import { createHmac, randomBytes } from 'crypto';
+import { validateGymQR, getGymQRPayload } from '@/lib/config';
 
 // ===========================================
-// QR TOKEN MANAGEMENT
+// STATIC QR CODE MANAGEMENT
 // ===========================================
 
-interface QRPayload {
-  gymId: string;
-  token: string;
-  date: string;
-  signature: string;
-}
-
-// Generate daily QR token for gym
-export async function generateGymQRToken() {
-  const user = await requireAdmin();
-  const gymId = await getAdminGymId();
-  const supabase = await getSupabaseClient();
-
-  // Call the database function to generate/get today's token
-  const { data, error } = await supabase.rpc('generate_daily_qr_token', {
-    p_gym_id: gymId,
-  });
-
-  if (error) {
-    throw new Error(`Failed to generate QR token: ${error.message}`);
-  }
-
-  const today = new Date().toISOString().split('T')[0];
-  const secret = process.env.QR_TOKEN_SECRET || 'default-secret';
+// Get the static QR code payload for the gym
+export async function getGymQRData() {
+  await requireAdmin();
   
-  // Create signature for verification
-  const signature = createHmac('sha256', secret)
-    .update(`${gymId}:${data}:${today}`)
-    .digest('hex');
-
-  const payload: QRPayload = {
-    gymId,
-    token: data,
-    date: today,
-    signature,
-  };
-
   return {
     success: true,
-    qrData: JSON.stringify(payload),
+    qrData: getGymQRPayload(),
   };
 }
 
-// Validate QR token (used by members when scanning)
-export async function validateQRToken(qrData: string): Promise<{
+// Validate QR code (used by members when scanning)
+export async function validateQRCode(qrData: string): Promise<{
   valid: boolean;
-  gymId?: string;
   error?: string;
 }> {
-  try {
-    const payload: QRPayload = JSON.parse(qrData);
-    const { gymId, token, date, signature } = payload;
-
-    // Verify date is today
-    const today = new Date().toISOString().split('T')[0];
-    if (date !== today) {
-      return { valid: false, error: 'QR code has expired' };
-    }
-
-    // Verify signature
-    const secret = process.env.QR_TOKEN_SECRET || 'default-secret';
-    const expectedSignature = createHmac('sha256', secret)
-      .update(`${gymId}:${token}:${date}`)
-      .digest('hex');
-
-    if (signature !== expectedSignature) {
-      return { valid: false, error: 'Invalid QR code signature' };
-    }
-
-    // Verify token in database
-    const supabase = getAdminSupabaseClient();
-    const { data: isValid } = await supabase.rpc('validate_qr_token', {
-      p_gym_id: gymId,
-      p_token: token,
-    });
-
-    if (!isValid) {
-      return { valid: false, error: 'QR token not found or expired' };
-    }
-
-    return { valid: true, gymId };
-  } catch (error) {
-    return { valid: false, error: 'Invalid QR code format' };
-  }
+  return validateGymQR(qrData);
 }
 
 // ===========================================
@@ -102,8 +34,8 @@ export async function checkInMember(qrData: string) {
   const user = await requireMember();
   
   // Validate the QR code
-  const validation = await validateQRToken(qrData);
-  if (!validation.valid || !validation.gymId) {
+  const validation = validateGymQR(qrData);
+  if (!validation.valid) {
     return {
       success: false,
       error: validation.error || 'Invalid QR code',
@@ -112,22 +44,21 @@ export async function checkInMember(qrData: string) {
 
   const supabase = await getSupabaseClient();
 
-  // Get member ID for current user at this gym
+  // Get member ID for current user
   const { data: member, error: memberError } = await supabase
     .from('members')
-    .select('id, status')
+    .select('id, status, gym_id')
     .eq('clerk_user_id', user.clerkId)
-    .eq('gym_id', validation.gymId)
     .single();
 
   if (memberError || !member) {
     return {
       success: false,
-      error: 'You are not a member of this gym',
+      error: 'You are not registered as a member. Please contact the gym.',
     };
   }
 
-  if (member.status !== 'active') {
+  if ((member as any).status !== 'active') {
     return {
       success: false,
       error: 'Your membership is not active. Please contact the gym.',
@@ -139,8 +70,7 @@ export async function checkInMember(qrData: string) {
   const { data: existingLog } = await supabase
     .from('attendance_logs')
     .select('id')
-    .eq('member_id', member.id)
-    .eq('gym_id', validation.gymId)
+    .eq('member_id', (member as any).id)
     .is('check_out_time', null)
     .gte('check_in_time', `${today}T00:00:00`)
     .single();
@@ -154,11 +84,11 @@ export async function checkInMember(qrData: string) {
   }
 
   // Create attendance log
-  const { data: log, error: logError } = await supabase
-    .from('attendance_logs')
+  const { data: log, error: logError } = await (supabase
+    .from('attendance_logs') as any)
     .insert({
-      member_id: member.id,
-      gym_id: validation.gymId,
+      member_id: (member as any).id,
+      gym_id: (member as any).gym_id,
       method: 'QR',
     })
     .select()
@@ -201,11 +131,11 @@ export async function checkOutMember() {
 
   // Find and update the active attendance log
   const today = new Date().toISOString().split('T')[0];
-  const { data: log, error } = await supabase
-    .from('attendance_logs')
+  const { data: log, error } = await (supabase
+    .from('attendance_logs') as any)
     .update({ check_out_time: new Date().toISOString() })
-    .eq('member_id', member.id)
-    .eq('gym_id', member.gym_id)
+    .eq('member_id', (member as any).id)
+    .eq('gym_id', (member as any).gym_id)
     .is('check_out_time', null)
     .gte('check_in_time', `${today}T00:00:00`)
     .select()
@@ -235,10 +165,10 @@ export async function checkOutMember() {
 export async function manualCheckInMember(memberId: string) {
   await requireAdmin();
   const gymId = await getAdminGymId();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
-  const { data, error } = await supabase
-    .from('attendance_logs')
+  const { data, error } = await (supabase
+    .from('attendance_logs') as any)
     .insert({
       member_id: memberId,
       gym_id: gymId,
@@ -266,12 +196,12 @@ export async function manualCheckInMember(memberId: string) {
 export async function manualCheckOutMember(memberId: string) {
   await requireAdmin();
   const gymId = await getAdminGymId();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   const today = new Date().toISOString().split('T')[0];
   
-  const { data, error } = await supabase
-    .from('attendance_logs')
+  const { data, error } = await (supabase
+    .from('attendance_logs') as any)
     .update({ check_out_time: new Date().toISOString() })
     .eq('member_id', memberId)
     .eq('gym_id', gymId)

@@ -1,7 +1,7 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { getSupabaseClient, requireAdmin, getAdminGymId } from '@/lib/auth';
+import { getAdminSupabaseClient, requireAdmin, getAdminGymId } from '@/lib/auth';
 import type { Insertable, Updatable } from '@/types/database';
 
 // ===========================================
@@ -16,10 +16,10 @@ export async function createMember(data: {
 }) {
   await requireAdmin();
   const gymId = await getAdminGymId();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
-  const { data: member, error } = await supabase
-    .from('members')
+  const { data: member, error } = await (supabase
+    .from('members') as any)
     .insert({
       gym_id: gymId,
       clerk_user_id: data.clerkUserId,
@@ -57,7 +57,7 @@ export async function updateMember(
   }>
 ) {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   const updateData: Updatable<'members'> = {};
   if (data.fullName) updateData.full_name = data.fullName;
@@ -66,8 +66,8 @@ export async function updateMember(
   if (data.status) updateData.status = data.status;
   if (data.notes !== undefined) updateData.notes = data.notes;
 
-  const { data: member, error } = await supabase
-    .from('members')
+  const { data: member, error } = await (supabase
+    .from('members') as any)
     .update(updateData)
     .eq('id', memberId)
     .select()
@@ -91,7 +91,7 @@ export async function updateMember(
 
 export async function deleteMember(memberId: string) {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   const { error } = await supabase
     .from('members')
@@ -125,7 +125,7 @@ export async function createSubscription(data: {
 }) {
   await requireAdmin();
   const gymId = await getAdminGymId();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   const startDate = data.startDate ? new Date(data.startDate) : new Date();
   
@@ -146,8 +146,8 @@ export async function createSubscription(data: {
       break;
   }
 
-  const { data: subscription, error } = await supabase
-    .from('subscriptions')
+  const { data: subscription, error } = await (supabase
+    .from('subscriptions') as any)
     .insert({
       member_id: data.memberId,
       gym_id: gymId,
@@ -188,7 +188,7 @@ export async function updateSubscription(
   }>
 ) {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   const updateData: Updatable<'subscriptions'> = {};
   if (data.planName) updateData.plan_name = data.planName;
@@ -197,8 +197,8 @@ export async function updateSubscription(
   if (data.status) updateData.status = data.status;
   if (data.autoRenew !== undefined) updateData.auto_renew = data.autoRenew;
 
-  const { data: subscription, error } = await supabase
-    .from('subscriptions')
+  const { data: subscription, error } = await (supabase
+    .from('subscriptions') as any)
     .update(updateData)
     .eq('id', subscriptionId)
     .select()
@@ -221,7 +221,7 @@ export async function updateSubscription(
 
 export async function renewSubscription(subscriptionId: string, durationMonths = 1) {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  const supabase = getAdminSupabaseClient();
 
   // Get current subscription
   const { data: current } = await supabase
@@ -238,11 +238,11 @@ export async function renewSubscription(subscriptionId: string, durationMonths =
   }
 
   // Calculate new due date
-  const newDueDate = new Date(current.due_date);
+  const newDueDate = new Date((current as any).due_date);
   newDueDate.setMonth(newDueDate.getMonth() + durationMonths);
 
-  const { data: subscription, error } = await supabase
-    .from('subscriptions')
+  const { data: subscription, error } = await (supabase
+    .from('subscriptions') as any)
     .update({
       due_date: newDueDate.toISOString().split('T')[0],
       status: 'active',

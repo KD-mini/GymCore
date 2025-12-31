@@ -40,8 +40,8 @@ export async function createGym(data: {
   }
 
   // Create the gym
-  const { data: gym, error } = await supabase
-    .from('gyms')
+  const { data: gym, error } = await (supabase
+    .from('gyms') as any)
     .insert({
       name: data.name,
       owner_clerk_id: userId,
@@ -97,8 +97,8 @@ export async function updateGym(data: Partial<{
   if (data.logoUrl !== undefined) updateData.logo_url = data.logoUrl;
   if (data.settings) updateData.settings = data.settings;
 
-  const { data: gym, error } = await supabase
-    .from('gyms')
+  const { data: gym, error } = await (supabase
+    .from('gyms') as any)
     .update(updateData)
     .eq('owner_clerk_id', user.clerkId)
     .select()
@@ -121,51 +121,58 @@ export async function updateGym(data: Partial<{
 
 export async function getGymStats() {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  // Use admin client to bypass RLS
+  const supabase = getAdminSupabaseClient();
 
-  // Get gym info
-  const { data: gym } = await supabase
+  // Get the gym (single gym setup - just get the first one)
+  const { data: gym, error } = await supabase
     .from('gyms')
     .select('*')
+    .limit(1)
     .single();
 
   if (!gym) {
     return null;
   }
 
+  const gymData = gym as any;
+
   // Get member counts
   const { count: totalMembers } = await supabase
     .from('members')
     .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gym.id);
+    .eq('gym_id', gymData.id);
 
   const { count: activeMembers } = await supabase
     .from('members')
     .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gym.id)
+    .eq('gym_id', gymData.id)
     .eq('status', 'active');
 
-  // Get live count
-  const { data: liveCount } = await supabase.rpc('get_live_member_count', {
-    p_gym_id: gym.id,
-  });
+  // Get live count (count of open check-ins today)
+  const today = new Date().toISOString().split('T')[0];
+  const { count: liveCount } = await supabase
+    .from('attendance_logs')
+    .select('*', { count: 'exact', head: true })
+    .eq('gym_id', gymData.id)
+    .is('check_out_time', null)
+    .gte('check_in_time', `${today}T00:00:00`);
 
   // Get today's check-ins
-  const today = new Date().toISOString().split('T')[0];
   const { count: todayCheckIns } = await supabase
     .from('attendance_logs')
     .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gym.id)
+    .eq('gym_id', gymData.id)
     .gte('check_in_time', `${today}T00:00:00`);
 
   // Get active subscriptions revenue
   const { data: subscriptions } = await supabase
     .from('subscriptions')
     .select('price')
-    .eq('gym_id', gym.id)
+    .eq('gym_id', gymData.id)
     .eq('status', 'active');
 
-  const monthlyRevenue = subscriptions?.reduce((sum, sub) => sum + Number(sub.price), 0) || 0;
+  const monthlyRevenue = subscriptions?.reduce((sum, sub) => sum + Number((sub as any).price), 0) || 0;
 
   // Get subscriptions expiring soon (within 7 days)
   const weekFromNow = new Date();
@@ -174,12 +181,12 @@ export async function getGymStats() {
   const { count: expiringSoon } = await supabase
     .from('subscriptions')
     .select('*', { count: 'exact', head: true })
-    .eq('gym_id', gym.id)
+    .eq('gym_id', gymData.id)
     .eq('status', 'active')
     .lte('due_date', weekFromNow.toISOString().split('T')[0]);
 
   return {
-    gym,
+    gym: gymData,
     stats: {
       totalMembers: totalMembers || 0,
       activeMembers: activeMembers || 0,
@@ -197,17 +204,21 @@ export async function getGymStats() {
 
 export async function getLiveMembers() {
   await requireAdmin();
-  const supabase = await getSupabaseClient();
+  // Use admin client to bypass RLS
+  const supabase = getAdminSupabaseClient();
 
+  // Get the gym (single gym setup)
   const { data: gym } = await supabase
     .from('gyms')
     .select('id')
+    .limit(1)
     .single();
 
   if (!gym) {
     return [];
   }
 
+  const gymData = gym as any;
   const today = new Date().toISOString().split('T')[0];
 
   const { data: logs } = await supabase
@@ -221,15 +232,15 @@ export async function getLiveMembers() {
         avatar_url
       )
     `)
-    .eq('gym_id', gym.id)
+    .eq('gym_id', gymData.id)
     .is('check_out_time', null)
     .gte('check_in_time', `${today}T00:00:00`)
     .order('check_in_time', { ascending: false });
 
-  return logs?.map((log) => ({
-    id: (log.member as any).id,
-    fullName: (log.member as any).full_name,
-    avatarUrl: (log.member as any).avatar_url,
+  return logs?.map((log: any) => ({
+    id: log.member?.id,
+    fullName: log.member?.full_name,
+    avatarUrl: log.member?.avatar_url,
     checkInTime: log.check_in_time,
   })) || [];
 }

@@ -2,7 +2,7 @@
 
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { getGymStats, getLiveMembers } from '@/actions/gym';
-import { checkInMember, checkOutMember, generateGymQRToken } from '@/actions/attendance';
+import { checkInMember, checkOutMember, getGymQRData } from '@/actions/attendance';
 
 // ===========================================
 // ADMIN HOOKS
@@ -24,9 +24,11 @@ export function useLiveMembers() {
   });
 }
 
-export function useGenerateQRToken() {
-  return useMutation({
-    mutationFn: generateGymQRToken,
+export function useGymQRData() {
+  return useQuery({
+    queryKey: ['gym-qr-data'],
+    queryFn: () => getGymQRData(),
+    staleTime: Infinity, // Static QR never changes
   });
 }
 

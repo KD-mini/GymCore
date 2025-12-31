@@ -11,7 +11,6 @@ import {
   QrCode,
   Calendar,
   Clock,
-  TrendingUp,
   LogIn,
   LogOut,
 } from 'lucide-react';
@@ -40,14 +39,16 @@ async function DashboardContent() {
   const supabase = createServerSupabaseClient();
 
   // Get member data
-  const { data: member } = await supabase
-    .from('members')
+  const { data: memberData } = await (supabase
+    .from('members') as any)
     .select(`
       *,
       gym:gyms (name)
     `)
     .eq('clerk_user_id', userId)
     .single();
+
+  const member = memberData as any;
 
   if (!member) {
     return (
@@ -62,8 +63,8 @@ async function DashboardContent() {
   }
 
   // Get active subscription
-  const { data: subscription } = await supabase
-    .from('subscriptions')
+  const { data: subscription } = await (supabase
+    .from('subscriptions') as any)
     .select('*')
     .eq('member_id', member.id)
     .eq('status', 'active')
@@ -73,8 +74,8 @@ async function DashboardContent() {
 
   // Get today's attendance
   const today = new Date().toISOString().split('T')[0];
-  const { data: todayAttendance } = await supabase
-    .from('attendance_logs')
+  const { data: todayAttendance } = await (supabase
+    .from('attendance_logs') as any)
     .select('*')
     .eq('member_id', member.id)
     .gte('check_in_time', `${today}T00:00:00`)
@@ -87,8 +88,8 @@ async function DashboardContent() {
   startOfMonth.setDate(1);
   startOfMonth.setHours(0, 0, 0, 0);
 
-  const { count: monthlyVisits } = await supabase
-    .from('attendance_logs')
+  const { count: monthlyVisits } = await (supabase
+    .from('attendance_logs') as any)
     .select('*', { count: 'exact', head: true })
     .eq('member_id', member.id)
     .gte('check_in_time', startOfMonth.toISOString());
@@ -174,14 +175,14 @@ async function DashboardContent() {
           title="This Month"
           value={monthlyVisits || 0}
           subtitle="Gym visits"
-          icon={TrendingUp}
+          iconName="trendingUp"
           variant="success"
         />
         <DashboardCard
           title="Member Since"
           value={formatDate(member.join_date, { month: 'short', year: 'numeric' })}
           subtitle={`${Math.floor((Date.now() - new Date(member.join_date).getTime()) / (1000 * 60 * 60 * 24))} days`}
-          icon={Calendar}
+          iconName="calendar"
           variant="info"
         />
       </div>

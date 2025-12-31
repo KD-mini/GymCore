@@ -1,27 +1,31 @@
 import { Suspense } from 'react';
 import { getGymStats, getLiveMembers } from '@/actions/gym';
 import { DashboardCard, LiveMembersCount } from '@/components/dashboard';
+import { DuePaymentsList } from '@/components/admin/DuePaymentsList';
+import { MonthlyRevenueChart } from '@/components/admin/MonthlyRevenueChart';
+import { GYM_CONFIG, formatCurrency } from '@/lib/config';
 import {
   Users,
   UserCheck,
   Activity,
-  DollarSign,
-  TrendingUp,
-  AlertTriangle,
+  Plus,
+  QrCode,
+  Settings,
 } from 'lucide-react';
 
 // Loading skeleton
 function DashboardSkeleton() {
   return (
     <div className="space-y-8">
+      <div className="h-12 w-64 animate-pulse rounded-lg bg-gray-200" />
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {[1, 2, 3, 4].map((i) => (
-          <div key={i} className="h-32 animate-pulse rounded-lg bg-muted" />
+          <div key={i} className="h-32 animate-pulse rounded-xl bg-gray-200" />
         ))}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        <div className="h-80 animate-pulse rounded-lg bg-muted" />
-        <div className="h-80 animate-pulse rounded-lg bg-muted" />
+        <div className="h-80 animate-pulse rounded-xl bg-gray-200" />
+        <div className="h-80 animate-pulse rounded-xl bg-gray-200" />
       </div>
     </div>
   );
@@ -35,16 +39,19 @@ async function DashboardContent() {
 
   if (!statsResult) {
     return (
-      <div className="flex flex-col items-center justify-center py-20">
-        <h2 className="text-2xl font-bold mb-4">Welcome to GymCore!</h2>
-        <p className="text-muted-foreground mb-6">
-          You haven&apos;t set up your gym yet. Let&apos;s get started!
+      <div className="flex flex-col items-center justify-center py-20 text-center">
+        <div className="w-20 h-20 rounded-full bg-red-100 flex items-center justify-center mb-6">
+          <Settings className="w-10 h-10 text-red-500" />
+        </div>
+        <h2 className="text-2xl font-bold mb-2">Welcome to {GYM_CONFIG.name}!</h2>
+        <p className="text-gray-500 mb-6 max-w-md">
+          Your gym management system is ready. Set up your gym details to get started.
         </p>
         <a
-          href="/admin/settings"
-          className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          href="/admin/setup"
+          className="inline-flex items-center justify-center rounded-lg bg-red-500 px-6 py-3 text-sm font-semibold text-white hover:bg-red-600 transition-colors shadow-lg shadow-red-500/25"
         >
-          Set Up Your Gym
+          Complete Setup
         </a>
       </div>
     );
@@ -55,13 +62,31 @@ async function DashboardContent() {
   return (
     <div className="space-y-8">
       {/* Welcome header */}
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight">
-          Welcome back, {gym.name}
-        </h1>
-        <p className="text-muted-foreground">
-          Here&apos;s what&apos;s happening at your gym today.
-        </p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight text-gray-900 dark:text-white">
+            Dashboard
+          </h1>
+          <p className="text-gray-500 mt-1">
+            Welcome back! Here&apos;s what&apos;s happening at {gym.name} today.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <a
+            href="/admin/qr-code"
+            className="inline-flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+          >
+            <QrCode className="w-4 h-4" />
+            QR Code
+          </a>
+          <a
+            href="/admin/members/new"
+            className="inline-flex items-center gap-2 rounded-lg bg-red-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-600 transition-colors shadow-sm"
+          >
+            <Plus className="w-4 h-4" />
+            Add Member
+          </a>
+        </div>
       </div>
 
       {/* Stats Grid */}
@@ -70,28 +95,28 @@ async function DashboardContent() {
           title="Total Members"
           value={stats.totalMembers}
           subtitle="All registered members"
-          icon={Users}
+          iconName="users"
           variant="default"
         />
         <DashboardCard
           title="Active Members"
           value={stats.activeMembers}
           subtitle="With active subscriptions"
-          icon={UserCheck}
+          iconName="userCheck"
           variant="success"
         />
         <DashboardCard
           title="Today's Check-ins"
           value={stats.todayCheckIns}
           subtitle="Unique visits today"
-          icon={Activity}
+          iconName="activity"
           variant="info"
         />
         <DashboardCard
           title="Monthly Revenue"
           value={`$${stats.monthlyRevenue.toLocaleString()}`}
           subtitle="From active subscriptions"
-          icon={DollarSign}
+          iconName="dollarSign"
           variant="success"
         />
       </div>
@@ -102,68 +127,30 @@ async function DashboardContent() {
           title="Live in Gym"
           value={stats.liveCount}
           subtitle="Currently checked in"
-          icon={TrendingUp}
+          iconName="trendingUp"
           variant="success"
         />
         <DashboardCard
           title="Expiring Soon"
           value={stats.expiringSoon}
           subtitle="Subscriptions expiring in 7 days"
-          icon={AlertTriangle}
+          iconName="alertTriangle"
           variant={stats.expiringSoon > 0 ? 'warning' : 'default'}
         />
       </div>
 
-      {/* Live members panel */}
-      <div className="grid gap-4 lg:grid-cols-2">
+      {/* Live members and Due Payments */}
+      <div className="grid gap-6 lg:grid-cols-2">
         <LiveMembersCount
           count={stats.liveCount}
           members={liveMembers}
         />
         
-        {/* Quick actions */}
-        <div className="rounded-lg border bg-card p-6">
-          <h3 className="text-lg font-semibold mb-4">Quick Actions</h3>
-          <div className="grid gap-3">
-            <a
-              href="/admin/members/new"
-              className="flex items-center gap-3 rounded-lg border p-4 hover:bg-accent transition-colors"
-            >
-              <Users className="h-5 w-5 text-primary" />
-              <div>
-                <p className="font-medium">Add New Member</p>
-                <p className="text-sm text-muted-foreground">
-                  Register a new gym member
-                </p>
-              </div>
-            </a>
-            <a
-              href="/admin/qr-code"
-              className="flex items-center gap-3 rounded-lg border p-4 hover:bg-accent transition-colors"
-            >
-              <Activity className="h-5 w-5 text-emerald-600" />
-              <div>
-                <p className="font-medium">Generate QR Code</p>
-                <p className="text-sm text-muted-foreground">
-                  Create today&apos;s check-in QR
-                </p>
-              </div>
-            </a>
-            <a
-              href="/admin/analytics"
-              className="flex items-center gap-3 rounded-lg border p-4 hover:bg-accent transition-colors"
-            >
-              <TrendingUp className="h-5 w-5 text-amber-600" />
-              <div>
-                <p className="font-medium">View Analytics</p>
-                <p className="text-sm text-muted-foreground">
-                  Detailed reports & insights
-                </p>
-              </div>
-            </a>
-          </div>
-        </div>
+        <DuePaymentsList />
       </div>
+
+      {/* Revenue Chart */}
+      <MonthlyRevenueChart />
     </div>
   );
 }
